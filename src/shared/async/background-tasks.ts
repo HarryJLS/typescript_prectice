@@ -8,7 +8,9 @@ export class BackgroundTasks {
   constructor(private readonly logger: Logger) {}
 
   start(task: () => Promise<void>): string {
+    // 保存触发请求的上下文，HTTP 返回后任务仍使用原 traceId。
     const context = { ...getTraceContext() };
+    // jobId 区分同一 trace 下的多个后台任务，不替代 traceId。
     const jobId = randomUUID();
     const promise = runWithTrace(context, async () => {
       try {
@@ -20,10 +22,12 @@ export class BackgroundTasks {
         this.logger.error({ err: error, jobId }, '后台任务失败');
       }
     });
+    // 记录仍在执行的任务供关闭流程等待，完成后移除，避免长期积累。
     this.pending.add(promise);
     void promise.then(() => this.pending.delete(promise));
     return jobId;
   }
 
+  /** 等待当前已登记的任务完成；关闭期间应停止接收新的任务。 */
   async drain(): Promise<void> { await Promise.all(this.pending); }
 }

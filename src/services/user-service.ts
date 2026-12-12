@@ -23,7 +23,9 @@ export class UserService {
       this.logger.info({ userId: user.id }, '创建用户成功');
       return user;
     } catch (error) {
+      // 将存储层约束错误转换为业务冲突，cause 保留原始错误用于排查。
       if (isUniqueViolation(error)) throw new AppError(409, 'EMAIL_EXISTS', '邮箱已经存在', { cause: error });
+      // 未识别的异常交给全局处理，避免误报为邮箱重复。
       throw error;
     }
   }
